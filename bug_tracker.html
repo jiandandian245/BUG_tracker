@@ -1,0 +1,456 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>个人 Bug 记录工作台 v2.0</title>
+    <style>
+        :root {
+            --primary-color: #4f46e5;
+            --success-color: #10b981;
+            --danger-color: #ef4444;
+            --bg-color: #f3f4f6;
+            --card-bg: #ffffff;
+            --text-color: #1f2937;
+        }
+
+        body {
+            font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
+            background-color: var(--bg-color);
+            color: var(--text-color);
+            margin: 0;
+            padding: 20px;
+        }
+
+        .container {
+            max-width: 1000px;
+            margin: 0 auto;
+        }
+
+        header {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            margin-bottom: 20px;
+            padding-bottom: 10px;
+            border-bottom: 2px solid #e5e7eb;
+        }
+
+        h1 { margin: 0; font-size: 24px; color: #111827; }
+
+        .btn {
+            background-color: var(--primary-color);
+            color: white;
+            border: none;
+            padding: 8px 16px;
+            border-radius: 6px;
+            cursor: pointer;
+            font-size: 14px;
+            transition: opacity 0.2s;
+        }
+        .btn:hover { opacity: 0.9; }
+        .btn-success { background-color: var(--success-color); }
+        .btn-secondary { background-color: #6b7280; }
+        
+        /* 表单样式 */
+        .bug-form {
+            background: var(--card-bg);
+            padding: 20px;
+            border-radius: 8px;
+            box-shadow: 0 1px 3px rgba(0,0,0,0.1);
+            margin-bottom: 20px;
+            display: grid;
+            grid-template-columns: 1.2fr 2fr 2fr auto;
+            gap: 15px;
+            align-items: end;
+        }
+
+        @media (max-width: 768px) {
+            .bug-form { grid-template-columns: 1fr; }
+        }
+
+        .form-group {
+            display: flex;
+            flex-direction: column;
+            gap: 5px;
+        }
+
+        .form-group label { font-size: 14px; font-weight: 600; }
+        .form-group input, .form-group select, .form-group textarea {
+            padding: 8px;
+            border: 1px solid #d1d5db;
+            border-radius: 6px;
+            font-size: 14px;
+            background: white;
+            box-sizing: border-box;
+            width: 100%;
+        }
+        
+        .new-project-input {
+            margin-top: 5px;
+            display: none; /* 默认隐藏，只有选择“新建项目”时才出来 */
+        }
+
+        /* 过滤与工具栏 */
+        .toolbar {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            margin-bottom: 15px;
+            background: #e5e7eb;
+            padding: 10px;
+            border-radius: 6px;
+        }
+
+        /* 列表管理 */
+        .bug-list {
+            display: flex;
+            flex-direction: column;
+            gap: 10px;
+        }
+
+        .bug-item {
+            background: var(--card-bg);
+            padding: 15px;
+            border-radius: 8px;
+            box-shadow: 0 1px 3px rgba(0,0,0,0.05);
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            border-left: 5px solid var(--danger-color);
+            gap: 20px;
+        }
+
+        .bug-item.resolved {
+            border-left-color: var(--success-color);
+            opacity: 0.75;
+        }
+
+        .bug-item.resolved .bug-title {
+            text-decoration: line-through;
+            color: #6b7280;
+        }
+
+        .bug-info {
+            display: flex;
+            flex-direction: column;
+            gap: 6px;
+            flex-grow: 1;
+        }
+
+        .project-badge {
+            background-color: #e0e7ff;
+            color: #4338ca;
+            padding: 2px 8px;
+            border-radius: 4px;
+            font-size: 12px;
+            font-weight: 600;
+            width: fit-content;
+        }
+
+        .bug-title { font-weight: bold; font-size: 16px; color: #111827; }
+        .solution-text {
+            font-size: 13px;
+            color: #4b5563;
+            background: #f9fafb;
+            padding: 6px 10px;
+            border-radius: 4px;
+            border-left: 3px solid #d1d5db;
+        }
+        
+        .bug-item.resolved .solution-text {
+            border-left-color: var(--success-color);
+            background: #f0fdf4;
+        }
+
+        .bug-actions { display: flex; gap: 10px; flex-shrink: 0; }
+        
+        .file-input-wrapper {
+            position: relative;
+            display: inline-block;
+        }
+        .file-input-wrapper input[type="file"] {
+            position: absolute;
+            left: 0; top: 0; opacity: 0;
+            width: 100%; height: 100%;
+            cursor: pointer;
+        }
+    </style>
+</head>
+<body>
+
+<div class="container">
+    <header>
+        <h1>🐛 个人 Bug 记录工作台</h1>
+        <div style="display: flex; gap: 10px;">
+            <button class="btn btn-secondary" onclick="exportJSON()">导出 JSON</button>
+            <div class="file-input-wrapper">
+                <button class="btn btn-secondary">导入 JSON</button>
+                <input type="file" id="importFile" accept=".json" onchange="importJSON(this)">
+            </div>
+        </div>
+    </header>
+
+    <form class="bug-form" id="bugForm" onsubmit="addBug(event)">
+        <div class="form-group">
+            <label for="projectSelect">选择项目</label>
+            <select id="projectSelect" onchange="handleProjectSelectChange()" required>
+                </select>
+            <input type="text" id="newProjectInput" class="new-project-input" placeholder="请输入新项目名称">
+        </div>
+        <div class="form-group">
+            <label for="title">Bug 描述</label>
+            <input type="text" id="title" placeholder="发生了什么问题？" required>
+        </div>
+        <div class="form-group">
+            <label for="solution">修复方案 / 思路</label>
+            <input type="text" id="solution" placeholder="打算怎么修复？或留空等修复时再写">
+        </div>
+        <button type="submit" class="btn">登记 Bug</button>
+    </form>
+
+    <div class="toolbar">
+        <div>
+            <label for="filterProject" style="font-size: 14px; font-weight: bold;">按项目筛选：</label>
+            <select id="filterProject" onchange="renderBugs()">
+                <option value="all">全部项目</option>
+            </select>
+        </div>
+        <div style="font-size: 14px; color: #4b5563;">
+            未修复: <span id="unresolvedCount" style="color:var(--danger-color); font-weight:bold;">0</span> | 
+            已修复: <span id="resolvedCount" style="color:var(--success-color); font-weight:bold;">0</span>
+        </div>
+    </div>
+
+    <div class="bug-list" id="bugList">
+        </div>
+</div>
+
+<script>
+    // 数据结构：[{id, project, title, solution, resolved: false}]
+    let bugs = JSON.parse(localStorage.getItem('my_bug_data')) || [];
+
+    window.onload = function() {
+        refreshProjectDropdowns();
+        renderBugs();
+    };
+
+    function saveToStorage() {
+        localStorage.setItem('my_bug_data', JSON.stringify(bugs));
+    }
+
+    // 获取当前现有的所有不重复的项目列表
+    function getAllProjects() {
+        return [...new Set(bugs.map(bug => bug.project))].filter(Boolean);
+    }
+
+    // 联动：当表单中选择“+ 新建项目”时，显示输入框
+    function handleProjectSelectChange() {
+        const select = document.getElementById('projectSelect');
+        const newInput = document.getElementById('newProjectInput');
+        if (select.value === '__NEW__') {
+            newInput.style.display = 'block';
+            newInput.required = true;
+            newInput.focus();
+        } else {
+            newInput.style.display = 'none';
+            newInput.required = false;
+        }
+    }
+
+    // 刷新所有的项目下拉菜单（包含表单选择和顶部筛选）
+    function refreshProjectDropdowns() {
+        const projectSelect = document.getElementById('projectSelect');
+        const filterProject = document.getElementById('filterProject');
+        
+        const currentFilterSelected = filterProject.value;
+        const projects = getAllProjects();
+
+        // 1. 渲染表单中的“选择项目”
+        let formSelectHtml = '';
+        if (projects.length === 0) {
+            formSelectHtml = `<option value="__NEW__">+ 新建项目</option>`;
+        } else {
+            projects.forEach(proj => {
+                formSelectHtml += `<option value="${proj}">${proj}</option>`;
+            });
+            formSelectHtml += `<option value="__NEW__">+ 新建项目</option>`;
+        }
+        projectSelect.innerHTML = formSelectHtml;
+        handleProjectSelectChange(); // 触发一次检查是否需要显示文本框
+
+        // 2. 渲染工具栏的“项目筛选”
+        let filterHtml = '<option value="all">全部项目</option>';
+        projects.forEach(proj => {
+            filterHtml += `<option value="${proj}">${proj}</option>`;
+        });
+        filterProject.innerHTML = filterHtml;
+        filterProject.value = projects.includes(currentFilterSelected) ? currentFilterSelected : 'all';
+    }
+
+    // 添加新的 Bug
+    function addBug(e) {
+        e.preventDefault();
+        const select = document.getElementById('projectSelect');
+        const newInput = document.getElementById('newProjectInput');
+        const titleInput = document.getElementById('title');
+        const solutionInput = document.getElementById('solution');
+
+        let finalProject = '';
+        if (select.value === '__NEW__') {
+            finalProject = newInput.value.trim();
+        } else {
+            finalProject = select.value;
+        }
+
+        if (!finalProject) {
+            alert('项目名称不能为空！');
+            return;
+        }
+
+        const newBug = {
+            id: Date.now(),
+            project: finalProject,
+            title: titleInput.value.trim(),
+            solution: solutionInput.value.trim() || '暂无修复方案记录',
+            resolved: false
+        };
+
+        bugs.unshift(newBug);
+        saveToStorage();
+        
+        // 重置表单字段
+        titleInput.value = '';
+        solutionInput.value = '';
+        newInput.value = '';
+        
+        refreshProjectDropdowns();
+        renderBugs();
+    }
+
+    // 切换修复状态（点击修复）
+    function toggleStatus(id) {
+        bugs = bugs.map(bug => {
+            if (bug.id === id) {
+                let updatedSolution = bug.solution;
+                // 如果是去修复，且当前还是默认的或空的，提示用户补充方案
+                if (!bug.resolved) {
+                    const userInput = prompt("请输入或确认修复方案/原因复盘：", bug.solution === '暂无修复方案记录' ? '' : bug.solution);
+                    if (userInput !== null) {
+                        updatedSolution = userInput.trim() || '已修复（未填写具体方案）';
+                    } else {
+                        return bug; // 取消操作
+                    }
+                }
+                return { ...bug, resolved: !bug.resolved, solution: updatedSolution };
+            }
+            return bug;
+        });
+        saveToStorage();
+        renderBugs();
+    }
+
+    // 删除 Bug
+    function deleteBug(id) {
+        if(confirm('确定要删除这条 Bug 记录吗？')) {
+            bugs = bugs.filter(bug => bug.id !== id);
+            saveToStorage();
+            refreshProjectDropdowns();
+            renderBugs();
+        }
+    }
+
+    // 渲染列表数据
+    function renderBugs() {
+        const filterProject = document.getElementById('filterProject').value;
+        const bugListContainer = document.getElementById('bugList');
+        
+        let filteredBugs = bugs;
+        if (filterProject !== 'all') {
+            filteredBugs = bugs.filter(bug => bug.project === filterProject);
+        }
+
+        // 统计数量
+        const unresolvedCount = filteredBugs.filter(b => !b.resolved).length;
+        const resolvedCount = filteredBugs.filter(b => b.resolved).length;
+        document.getElementById('unresolvedCount').innerText = unresolvedCount;
+        document.getElementById('resolvedCount').innerText = resolvedCount;
+
+        if (filteredBugs.length === 0) {
+            bugListContainer.innerHTML = '<p style="text-align:center; color:#9ca3af; padding: 20px;">暂无 Bug 记录</p>';
+            return;
+        }
+
+        let html = '';
+        filteredBugs.forEach(bug => {
+            html += `
+                <div class="bug-item ${bug.resolved ? 'resolved' : ''}">
+                    <div class="bug-info">
+                        <span class="project-badge">${escapeHtml(bug.project)}</span>
+                        <div class="bug-title">${escapeHtml(bug.title)}</div>
+                        <div class="solution-text">🛠️ <strong>修复方案：</strong>${escapeHtml(bug.solution)}</div>
+                    </div>
+                    <div class="bug-actions">
+                        <button class="btn ${bug.resolved ? 'btn-secondary' : 'btn-success'}" onclick="toggleStatus(${bug.id})">
+                            ${bug.resolved ? '设为未修复' : '完成修复'}
+                        </button>
+                        <button class="btn" style="background-color: var(--danger-color)" onclick="deleteBug(${bug.id})">删除</button>
+                    </div>
+                </div>
+            `;
+        });
+        
+        bugListContainer.innerHTML = html;
+    }
+
+    // 导出 JSON
+    function exportJSON() {
+        if(bugs.length === 0) {
+            alert('当前没有数据可以导出！');
+            return;
+        }
+        const dataStr = "data:text/json;charset=utf-8," + encodeURIComponent(JSON.stringify(bugs, null, 2));
+        const downloadAnchor = document.createElement('a');
+        downloadAnchor.setAttribute("href", dataStr);
+        downloadAnchor.setAttribute("download", `bug_records_${new Date().toISOString().slice(0,10)}.json`);
+        document.body.appendChild(downloadAnchor);
+        downloadAnchor.click();
+        downloadAnchor.remove();
+    }
+
+    // 导入 JSON
+    function importJSON(input) {
+        const file = input.files[0];
+        if (!file) return;
+
+        const reader = new FileReader();
+        reader.onload = function(e) {
+            try {
+                const importedData = JSON.parse(e.target.result);
+                if (Array.isArray(importedData)) {
+                    if(confirm('导入将覆盖当前浏览器中的所有 Bug 记录，是否继续？')) {
+                        bugs = importedData;
+                        saveToStorage();
+                        refreshProjectDropdowns();
+                        renderBugs();
+                        alert('导入成功！');
+                    }
+                } else {
+                    alert('文件格式不正确，应该是一个 JSON 数组。');
+                }
+            } catch (err) {
+                alert('解析文件失败，请确保它是一个有效的 JSON 文件。');
+            }
+        };
+        reader.readAsText(file);
+        input.value = '';
+    }
+
+    function escapeHtml(str) {
+        if(!str) return '';
+        return str.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;").replace(/'/g, "&#039;");
+    }
+</script>
+
+</body>
+</html>
